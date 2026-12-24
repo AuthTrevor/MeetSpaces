@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -64,6 +64,9 @@ body{
   padding:15px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:10px; cursor:pointer;
 }
 .btn-primary:active, .btn-secondary:active{ transform:scale(0.98); }
+.btn-primary:focus-visible, .btn-secondary:focus-visible, .cbtn:focus-visible,
+.room-code-chip:focus-visible, .leave-x:focus-visible{ outline:3px solid #7fe8da; outline-offset:3px; }
+.field input:focus-visible, .join-row input:focus-visible{ border-color:var(--signal); box-shadow:0 0 0 3px rgba(47,78,217,.22); }
 
 .join-box{ padding: 0 24px; display:flex; flex-direction:column; gap:12px; }
 .join-row{ display:flex; gap:10px; }
@@ -132,6 +135,8 @@ body{
 }
 .toast.show{ opacity:1; }
 
+.sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
 audio{ display:none; }
 </style>
 </head>
@@ -147,18 +152,18 @@ audio{ display:none; }
   <div class="setup-hero">
     <div class="eyebrow">Multi‑device prototype</div>
     <h2>Get talking live over the internet</h2>
-    <p>No phone numbers, no SIM, no app‑Lib install. Enter your name, then create a room or join one someone shared with you.</p>
+    <p>No phone numbers, no SIM, and no app download. Enter your name, then create a room or join one someone shared with you.</p>
   </div>
 
   <div class="field">
     <label>Your name</label>
-    <input type="text" id="nameInput" placeholder="e.g. Raj" autocomplete="name">
+    <input type="text" id="nameInput" placeholder="e.g. Raj" autocomplete="name" maxlength="40">
   </div>
 
   <div id="joinBox" class="join-box hidden" style="margin-top:18px;">
     <label style="font-size:11.5px; color:var(--text-faint); font-family:var(--font-mono); text-transform:uppercase; letter-spacing:0.5px;">Room code</label>
     <div class="join-row">
-      <input type="text" id="codeInput" placeholder="ABCD" maxlength="6">
+      <input type="text" id="codeInput" placeholder="ABCDEFGH" maxlength="8" aria-label="Room code">
     </div>
   </div>
 
@@ -180,7 +185,7 @@ audio{ display:none; }
 <!-- ============ ROOM SCREEN ============ -->
 <div class="screen hidden" id="screen-room">
   <div class="room-header">
-    <div class="room-code-chip" id="roomCodeChip">
+    <div class="room-code-chip" id="roomCodeChip" role="button" tabindex="0" aria-label="Copy room code">
       <span class="code" id="roomCodeText">----</span>
       <svg viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V5a2 2 0 012-2h10" stroke="currentColor" stroke-width="1.8"/></svg>
     </div>
@@ -192,22 +197,22 @@ audio{ display:none; }
   <div class="grid-wrap"><div class="tiles" id="tiles"></div></div>
 
   <div class="controls-bar">
-    <button class="cbtn" id="btnMute">
+    <button class="cbtn" id="btnMute" type="button" aria-label="Mute microphone" aria-pressed="false">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z" stroke="currentColor" stroke-width="1.8"/><path d="M19 11a7 7 0 01-14 0M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <span class="lbl">Mute</span>
     </button>
-    <button class="cbtn end" id="btnLeave">
+    <button class="cbtn end" id="btnLeave" type="button" aria-label="Leave call">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="transform:rotate(135deg)"><path d="M4 5c0 8 7 15 15 15l3-4-6-3-2 2c-2-1-4-3-5-5l2-2-3-6-4 3z" fill="#fff"/></svg>
       <span class="lbl">Leave</span>
     </button>
-    <button class="cbtn" id="btnInvite">
+    <button class="cbtn" id="btnInvite" type="button" aria-label="Invite someone">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M3 20a6 6 0 0112 0" stroke="currentColor" stroke-width="1.8"/><path d="M17 9h4m-2-2v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <span class="lbl">Invite</span>
     </button>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function(){
@@ -215,25 +220,26 @@ audio{ display:none; }
   const screenSetup = $("screen-setup"), screenRoom = $("screen-room");
   const nameInput = $("nameInput"), codeInput = $("codeInput");
   const netDot = $("netDot"), netStatus = $("netStatus");
+  const allowedCode = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
 
   function toast(msg){
     const t = $("toast"); t.textContent = msg; t.classList.add("show");
     clearTimeout(window.__tt); window.__tt = setTimeout(()=>t.classList.remove("show"), 2200);
   }
+
   function randCode(){
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let s=""; for(let i=0;i<5;i++) s+= chars[Math.floor(Math.random()*chars.length)];
-    return s;
+    const values = new Uint32Array(8);
+    crypto.getRandomValues(values);
+    return Array.from(values, value => chars[value % chars.length]).join("");
   }
-  const initials = n => (n||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
 
-  /* ---------------- ICE config: public STUN + best-effort free TURN ---------------- */
+  const initials = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+
   const ICE_CONFIG = {
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:global.stun.twilio.com:3478" },
-      { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
-      { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" }
+      { urls: "stun:global.stun.twilio.com:3478" }
     ]
   };
 
@@ -244,44 +250,58 @@ audio{ display:none; }
   let isHost = false;
   let localStream = null;
   let muted = false;
-
-  // roster: id -> {name}
   let roster = {};
-  // audio elements + analysers per remote id
+
   const remoteAudioEls = {};
   const analysers = {};
   let localAnalyser = null;
-  const dataConns = {}; // host: id -> conn to each joiner. joiner: {host: conn}
+  const dataConns = {};
+  let levelLoopStarted = false;
 
-  /* ---------------- entry UI wiring ---------------- */
   $("btnShowJoin").addEventListener("click", ()=>{
     $("joinBox").classList.remove("hidden");
     $("btnShowJoin").classList.add("hidden");
     $("btnJoin").classList.remove("hidden");
+    codeInput.focus();
   });
   $("btnCreate").addEventListener("click", ()=> boot(true));
   $("btnJoin").addEventListener("click", ()=> boot(false));
+  codeInput.addEventListener("input", ()=>{
+    codeInput.value = codeInput.value.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, "");
+  });
+  nameInput.addEventListener("keydown", event => {
+    if(event.key === "Enter") $("btnCreate").click();
+  });
 
-  // support ?room=CODE deep link
   const urlParams = new URLSearchParams(location.search);
   if(urlParams.get("room")){
-    codeInput.value = urlParams.get("room").toUpperCase();
+    codeInput.value = sanitizeCode(urlParams.get("room"));
     $("btnShowJoin").click();
   }
 
+  function sanitizeCode(value){
+    return (value || "").trim().toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, "").slice(0, 8);
+  }
+
   async function boot(asHost){
-    myName = nameInput.value.trim() || "Guest";
+    myName = nameInput.value.trim().slice(0, 40) || "Guest";
     if(asHost){
       roomCode = randCode();
       isHost = true;
     }else{
-      roomCode = (codeInput.value||"").trim().toUpperCase();
-      if(!roomCode){ toast("Enter a room code first"); return; }
+      roomCode = sanitizeCode(codeInput.value);
+      if(!allowedCode.test(roomCode)){
+        toast("Enter an 8-character room code");
+        codeInput.focus();
+        return;
+      }
       isHost = false;
     }
     try{
       netStatus.textContent = "Requesting microphone…";
-      localStream = await navigator.mediaDevices.getUserMedia({audio:true});
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
     }catch(e){
       toast("Microphone permission is required to join a call");
       netStatus.textContent = "Microphone blocked";
@@ -292,196 +312,275 @@ audio{ display:none; }
     connectPeer(asHost);
   }
 
-  function setupLocalAnalyser(){
-    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+  async function setupLocalAnalyser(){
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if(ctx.state === "suspended") await ctx.resume();
     const src = ctx.createMediaStreamSource(localStream);
-    localAnalyser = ctx.createAnalyser(); localAnalyser.fftSize = 512;
+    localAnalyser = ctx.createAnalyser();
+    localAnalyser.fftSize = 512;
     src.connect(localAnalyser);
   }
 
   function connectPeer(asHost){
     netStatus.textContent = "Connecting to signaling network…";
-    const opts = { config: ICE_CONFIG, debug: 1 };
-    myPeer = asHost ? new Peer(roomCode, opts) : new Peer(opts);
+    myPeer = asHost ? new Peer(roomCode, { config: ICE_CONFIG, debug: 1 }) : new Peer({ config: ICE_CONFIG, debug: 1 });
 
-    myPeer.on("open", (id)=>{
+    myPeer.on("open", id => {
       myId = id;
       netDot.className = "status-dot ok";
       netStatus.textContent = "Connected";
       if(asHost){
-        roster[myId] = {name: myName};
+        roster[myId] = { name: myName, muted: false };
         enterRoom();
       }else{
-        // connect data channel to host
-        const conn = myPeer.connect(roomCode, {reliable:true});
+        const conn = myPeer.connect(roomCode, { reliable: true });
         dataConns.host = conn;
-        conn.on("open", ()=>{
-          conn.send({type:"hello", id: myId, name: myName});
+        conn.on("open", () => conn.send({ type: "hello", id: myId, name: myName, muted }));
+        conn.on("data", msg => handleData(msg, conn));
+        conn.on("close", () => {
+          toast("Disconnected from the room");
+          netStatus.textContent = "Disconnected";
+          netDot.className = "status-dot err";
         });
-        conn.on("data", (msg)=> handleData(msg, conn));
-        conn.on("error", ()=>{ toast("Could not reach that room code"); });
+        conn.on("error", () => toast("Could not reach that room"));
       }
     });
 
-    myPeer.on("connection", (conn)=>{
-      // host receiving a data connection from a joiner
+    myPeer.on("connection", conn => {
       dataConns[conn.peer] = conn;
-      conn.on("data", (msg)=> handleData(msg, conn));
+      conn.on("data", msg => handleData(msg, conn));
+      conn.on("close", () => handleHostDisconnect(conn.peer));
+      conn.on("error", () => handleHostDisconnect(conn.peer));
     });
 
-    myPeer.on("call", (call)=>{
+    myPeer.on("call", call => {
       call.answer(localStream);
       wireCall(call);
     });
 
-    myPeer.on("error", (err)=>{
+    myPeer.on("error", err => {
       console.error(err);
       if(err.type === "unavailable-id"){
-        toast("That room just filled its host slot — try again");
+        toast("That room code is already in use");
       }else if(err.type === "peer-unavailable"){
-        toast("Room code not found. Check it and try again.");
+        toast("Room code not found");
         netStatus.textContent = "Room not found";
         netDot.className = "status-dot err";
       }else{
-        netStatus.textContent = "Connection issue: " + err.type;
+        toast("Connection issue: " + err.type);
+        netStatus.textContent = "Connection issue";
         netDot.className = "status-dot err";
       }
     });
   }
 
+  function broadcast(msg, exceptId){
+    Object.entries(dataConns).forEach(([id, conn]) => {
+      if(id !== "host" && id !== exceptId && conn.open) conn.send(msg);
+    });
+  }
+
   function handleData(msg, conn){
-    if(msg.type === "hello"){
-      // host only: new joiner introduced itself
-      roster[msg.id] = {name: msg.name};
-      // send full roster back to the new joiner
-      conn.send({type:"roster", list: roster});
-      // tell all other existing joiners about the newcomer
-      Object.keys(dataConns).forEach(pid=>{
-        if(pid !== msg.id && dataConns[pid] && dataConns[pid].open){
-          dataConns[pid].send({type:"participant-joined", id: msg.id, name: msg.name});
-        }
-      });
+    if(isHost && msg.type === "hello"){
+      const id = String(msg.id);
+      roster[id] = {
+        name: typeof msg.name === "string" ? msg.name.slice(0, 40) : "Guest",
+        muted: Boolean(msg.muted)
+      };
+      conn.send({ type: "roster", list: roster });
+      broadcast({ type: "participant-joined", id, name: roster[id].name, muted: roster[id].muted });
       renderTiles();
+      return;
     }
-    if(msg.type === "roster"){
-      roster = msg.list;
+
+    if(!isHost && msg.type === "roster"){
+      roster = msg.list && typeof msg.list === "object" ? msg.list : {};
       enterRoom();
-      // call everyone already in the room
-      Object.keys(roster).forEach(pid=>{
+      Object.keys(roster).forEach(pid => {
         if(pid !== myId){
           const call = myPeer.call(pid, localStream);
           wireCall(call, pid);
         }
       });
+      return;
     }
+
     if(msg.type === "participant-joined"){
-      roster[msg.id] = {name: msg.name};
+      roster[msg.id] = { name: String(msg.name || "Guest").slice(0, 40), muted: Boolean(msg.muted) };
       renderTiles();
+      toast(`${roster[msg.id].name} joined`);
+      return;
     }
+
     if(msg.type === "participant-left"){
+      const participant = roster[msg.id];
       delete roster[msg.id];
       cleanupPeer(msg.id);
       renderTiles();
+      if(participant) toast(`${participant.name} left`);
+      return;
     }
+
+    if(msg.type === "mute-changed"){
+      if(roster[msg.id]) roster[msg.id].muted = Boolean(msg.muted);
+      if(isHost) broadcast(msg, msg.id);
+      renderTiles();
+    }
+  }
+
+  function handleHostDisconnect(leftId){
+    if(!isHost || !roster[leftId]) return;
+    const participant = roster[leftId];
+    delete roster[leftId];
+    delete dataConns[leftId];
+    cleanupPeer(leftId);
+    renderTiles();
+    broadcast({ type: "participant-left", id: leftId });
+    toast(`${participant.name} left`);
   }
 
   function wireCall(call, knownId){
     const pid = knownId || call.peer;
-    call.on("stream", (remoteStream)=>{
+    call.on("stream", remoteStream => {
       let audioEl = remoteAudioEls[pid];
       if(!audioEl){
         audioEl = document.createElement("audio");
-        audioEl.autoplay = true; audioEl.playsInline = true;
+        audioEl.autoplay = true;
+        audioEl.playsInline = true;
         document.body.appendChild(audioEl);
         remoteAudioEls[pid] = audioEl;
       }
       audioEl.srcObject = remoteStream;
-      const ctx = new (window.AudioContext||window.webkitAudioContext)();
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const src = ctx.createMediaStreamSource(remoteStream);
-      const an = ctx.createAnalyser(); an.fftSize = 512;
+      const an = ctx.createAnalyser();
+      an.fftSize = 512;
       src.connect(an);
       analysers[pid] = an;
       renderTiles();
     });
-    call.on("close", ()=> cleanupPeer(pid));
-    call.on("error", ()=> cleanupPeer(pid));
+    call.on("close", () => cleanupPeer(pid));
+    call.on("error", () => cleanupPeer(pid));
   }
 
   function cleanupPeer(pid){
-    if(remoteAudioEls[pid]){ remoteAudioEls[pid].remove(); delete remoteAudioEls[pid]; }
+    if(remoteAudioEls[pid]){
+      remoteAudioEls[pid].remove();
+      delete remoteAudioEls[pid];
+    }
     delete analysers[pid];
   }
 
-  /* ---------------- room UI ---------------- */
   function enterRoom(){
     screenSetup.classList.add("hidden");
     screenRoom.classList.remove("hidden");
     $("roomCodeText").textContent = roomCode;
     renderTiles();
-    startLevelLoop();
-
-    if(isHost){
-      myPeer.on("connection", (conn)=>{
-        conn.on("close", ()=>{
-          const leftId = conn.peer;
-          delete roster[leftId];
-          delete dataConns[leftId];
-          cleanupPeer(leftId);
-          renderTiles();
-          Object.values(dataConns).forEach(c=>{ if(c.open) c.send({type:"participant-left", id:leftId}); });
-        });
-      });
+    if(!levelLoopStarted){
+      levelLoopStarted = true;
+      startLevelLoop();
     }
   }
 
   function renderTiles(){
     const wrap = $("tiles");
     const ids = Object.keys(roster);
-    $("participantCount").textContent = ids.length + (ids.length===1 ? " on the call" : " on the call");
-    wrap.innerHTML = ids.map(id=>{
-      const p = roster[id];
+    $("participantCount").textContent = `${ids.length} ${ids.length === 1 ? "person" : "people"} on the call`;
+    wrap.replaceChildren();
+
+    ids.forEach(id => {
+      const participant = roster[id];
       const you = id === myId;
-      return `<div class="tile ${you?'you':''}" data-id="${id}">
-        <div class="avatar">${initials(p.name)}</div>
-        <div class="tname">${p.name}${you?" (you)":""}</div>
-        <div class="tmeta">${you ? (isHost? "host":"you") : "connected"}</div>
-        <div class="mic-badge ${you && muted ? 'muted':''}" data-mic="${id}">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z" stroke="currentColor" stroke-width="2"/><path d="M19 11a7 7 0 01-14 0M12 18v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </div>
-      </div>`;
-    }).join("");
+      const tile = document.createElement("div");
+      tile.className = `tile${you ? " you" : ""}`;
+      tile.dataset.id = id;
+      tile.setAttribute("aria-label", `${participant.name}${you ? ", you" : ""}${participant.muted ? ", muted" : ""}`);
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = initials(participant.name);
+
+      const name = document.createElement("div");
+      name.className = "tname";
+      name.textContent = participant.name + (you ? " (you)" : "");
+
+      const meta = document.createElement("div");
+      meta.className = "tmeta";
+      meta.textContent = you ? (isHost ? "host" : "you") : "connected";
+
+      const mic = document.createElement("div");
+      mic.className = `mic-badge${participant.muted ? " muted" : ""}`;
+      mic.dataset.mic = id;
+      mic.setAttribute("aria-label", participant.muted ? "Microphone muted" : "Microphone on");
+      mic.innerHTML = `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z" stroke="currentColor" stroke-width="2"/><path d="M19 11a7 7 0 01-14 0M12 18v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+      tile.append(avatar, name, meta, mic);
+      wrap.appendChild(tile);
+    });
   }
 
   function startLevelLoop(){
     function tick(){
       requestAnimationFrame(tick);
-      // local speaking state
       updateSpeaking(myId, localAnalyser);
-      Object.keys(analysers).forEach(pid=> updateSpeaking(pid, analysers[pid]));
+      Object.keys(analysers).forEach(pid => updateSpeaking(pid, analysers[pid]));
     }
     tick();
   }
+
   function updateSpeaking(pid, analyser){
     if(!analyser) return;
     const data = new Uint8Array(analyser.frequencyBinCount);
     analyser.getByteTimeDomainData(data);
-    let sum=0; for(let i=0;i<data.length;i++){ const v=(data[i]-128)/128; sum += v*v; }
-    const rms = Math.sqrt(sum/data.length);
-    const tile = document.querySelector(`.tile[data-id="${pid}"]`);
-    if(tile) tile.classList.toggle("speaking", rms > 0.04 && !(pid===myId && muted));
+    let sum = 0;
+    for(let i = 0; i < data.length; i++){
+      const v = (data[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / data.length);
+    const tile = document.querySelector(`.tile[data-id="${CSS.escape(pid)}"]`);
+    if(tile) tile.classList.toggle("speaking", rms > 0.04 && !(pid === myId && muted));
   }
 
-  /* ---------------- controls ---------------- */
-  $("btnMute").addEventListener("click", (e)=>{
+  $("btnMute").addEventListener("click", e => {
     muted = !muted;
-    localStream.getAudioTracks().forEach(t=> t.enabled = !muted);
+    localStream.getAudioTracks().forEach(track => track.enabled = !muted);
+    if(roster[myId]) roster[myId].muted = muted;
     e.currentTarget.classList.toggle("on", muted);
+    e.currentTarget.setAttribute("aria-pressed", String(muted));
+    e.currentTarget.setAttribute("aria-label", muted ? "Unmute microphone" : "Mute microphone");
+    const muteMsg = { type: "mute-changed", id: myId, muted };
+    if(isHost) broadcast(muteMsg);
+    else if(dataConns.host && dataConns.host.open) dataConns.host.send(muteMsg);
     renderTiles();
   });
+
+  async function copyText(text){
+    try{
+      await navigator.clipboard.writeText(text);
+      return true;
+    }catch(e){
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand("copy");
+      textarea.remove();
+      return copied;
+    }
+  }
+
   function leaveRoom(){
-    Object.values(dataConns).forEach(c=>{ try{ c.close(); }catch(e){} });
+    if(!isHost){
+      if(dataConns.host && dataConns.host.open){
+        dataConns.host.send({ type: "participant-left", id: myId });
+      }
+    }
+    Object.values(dataConns).forEach(conn => { try{ conn.close(); }catch(e){} });
     if(myPeer){ try{ myPeer.destroy(); }catch(e){} }
-    if(localStream) localStream.getTracks().forEach(t=>t.stop());
+    if(localStream) localStream.getTracks().forEach(track => track.stop());
     location.href = location.pathname;
   }
   $("btnLeave").addEventListener("click", leaveRoom);
@@ -491,17 +590,26 @@ audio{ display:none; }
     const link = location.origin + location.pathname + "?room=" + roomCode;
     const text = `Join my VOIP Connect call — room code ${roomCode}\n${link}`;
     if(navigator.share){
-      try{ await navigator.share({title:"VOIP Connect", text}); }catch(e){}
-    }else{
-      await navigator.clipboard.writeText(text);
-      toast("Invite link copied");
+      try{
+        await navigator.share({ title: "VOIP Connect", text });
+        return;
+      }catch(e){}
     }
-  });
-  $("roomCodeChip").addEventListener("click", async ()=>{
-    await navigator.clipboard.writeText(roomCode);
-    toast("Room code copied");
+    if(await copyText(text)) toast("Invite link copied");
+    else toast("Could not copy invite link");
   });
 
+  const copyRoomCode = async ()=>{
+    if(await copyText(roomCode)) toast("Room code copied");
+    else toast("Could not copy room code");
+  };
+  $("roomCodeChip").addEventListener("click", copyRoomCode);
+  $("roomCodeChip").addEventListener("keydown", event=>{
+    if(event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      copyRoomCode();
+    }
+  });
 })();
 </script>
 </body>
